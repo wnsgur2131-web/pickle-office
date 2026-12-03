@@ -4523,7 +4523,7 @@
     var valid = senderKey === encodeURIComponent('대장');
     for (var i = 0; i < list.length; i++) {
       var key = encodeURIComponent(list[i].name);
-      html += '<option value="' + key + '">' + list[i].name + '</option>';
+      html += '<option value="' + key + '">' + esc(shownName(list[i].name)) + '</option>';
       if (key === senderKey) valid = true;
     }
     if (!valid) senderKey = encodeURIComponent('대장');

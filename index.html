@@ -3810,6 +3810,9 @@
 
   function personMark(p) {
     if (!p) return '';
+    // 이름으로 직책을 다는 세 사람은 회사 마크 대신 직책 표지를 단다(김부장=총괄).
+    var nm = String(p.name || '');
+    if (nm.indexOf('김부장') >= 0 || nm.indexOf('이과장') >= 0 || nm.indexOf('박대리') >= 0) return '';
     if (!p.guest) return MARKS.pickle;
     var kind = String(p.kind || '');
     if (kind.indexOf('그록') >= 0 || kind.toLowerCase().indexOf('grok') >= 0) return MARKS.grok;

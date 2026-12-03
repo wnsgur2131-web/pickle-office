@@ -4638,14 +4638,13 @@
     return '';
   }
 
-  // 보내는 사람 — ① 이 폰에 적힌 단체톡 이름(#n= 주소로 한 번 열면 닿는다) ② 「나는」에서 고른 피클 ③ 기본 대표님.
+  // 보내는 사람 — ① 이 폰에 적힌 단체톡 이름(#n=대표님 주소로 한 번 열면 남는다) ② 기본 대표님.
+  // 「나는」 고르기(회의실 발신)를 따라가지 않는다 — 대표님 폰은 김부장 피클 도장이 등록돼 있어도 사람은 대표님이기 때문.
   // 도장은 걸지 않았다 — 폰을 바꾸거나 기록을 지워도 잠기지 않고 그대로 쓸 수 있게(도장이 있으면 증명까지 자동).
   function chatSenderName() {
     var saved = '';
     try { saved = String(localStorage.getItem('pickles_chat_name') || ''); } catch (e) { saved = ''; }
     if (saved) return saved;
-    var me = myName();
-    if (me && me !== '대장') return me;
     return '대표님';
   }
 

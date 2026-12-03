@@ -788,6 +788,14 @@
   var CHAT_TO = 'chat';
   var CHAT_MEMBERS = ['대표님', '김부장', '이과장', '박대리2'];
   var CHAT_ROLES = { '대표님': '대표', '김부장': '총괄', '이과장': '전략', '박대리2': 'CS', '박대리': 'CS' };
+  // 2026-12-03 — 도장을 잃어 이제는 못 쓰는 옛 「박대리」의 「피클」 pt. 화면에서만 감춘다(DB 는 그대로 둔다).
+  var DEAD_PICKLE_PT = 'cimx6wwmh79eo57crsgzp1';
+  var DEAD_PICKLE_NAME = '박대리';
+  // 화면에 보이는 이름 — DB 열쇠는 「박대리2」 그대로 두고, 사람에게는 「박대리」로 보여 준다.
+  function shownName(name) {
+    var nm = String(name == null ? '' : name);
+    return nm === '박대리2' ? '박대리' : nm;
+  }
   var chatSignature = '';
   var chatSending = false;
 
@@ -1060,7 +1068,7 @@
       if (!list[i].done && todos.length < 5) todos.push(list[i].text);
       todoList.push({
         text: String(list[i].text || ''),
-        by: String(list[i].by || list[i].who || ''),
+        by: shownName(String(list[i].by || list[i].who || '')),
         done: !!list[i].done
       });
     }
@@ -1103,7 +1111,7 @@
     var pickleList = [];
     for (i = 0; i < pickles.length; i++) {
       pickleList.push({
-        name: String(pickles[i].name || ''),
+        name: shownName(String(pickles[i].name || '')),
         state: String(pickles[i].state || '쉬는중'),
         task: String(pickles[i].task || ''),
         battery: String(pickles[i].battery == null ? '?' : pickles[i].battery),
@@ -1129,25 +1137,25 @@
         if ((Number(m.doneTs) || ts) >= weekStart) weekEnds += 1;
       }
       if (m.kind === '아이디어' || String(m.text || '').indexOf('아이디어') >= 0) {
-        ideas.push({ from: String(m.from || ''), text: String(m.text || ''), ts: ts });
+        ideas.push({ from: shownName(String(m.from || '')), text: String(m.text || ''), ts: ts });
       }
       if (m.to === me && m.from !== me) {
         if ((m.kind === '약속' || m.kind === '짝요청') && m.state === '기다림') {
-          turnList.push({ '종류': String(m.kind), '누구': String(m.from || ''), '무엇': String(m.text || '') });
+          turnList.push({ '종류': String(m.kind), '누구': shownName(String(m.from || '')), '무엇': String(m.text || '') });
         } else if (m.reply && !seen[m.id] && (m.state === '수락' || m.state === '거절' || m.state === '다른시간')) {
-          turnList.push({ '종류': '답', '누구': String(m.from || ''), '무엇': String(m.reply || '') });
+          turnList.push({ '종류': '답', '누구': shownName(String(m.from || '')), '무엇': String(m.reply || '') });
         }
       }
     }
     for (i = 0; i < debates.length; i++) {
       if (Number(debates[i].ts) >= weekStart) weekDebates += 1;
       if (debates[i].status === '확인') {
-        turnList.push({ '종류': '토론 확인', '누구': String(debates[i].chairName || ''), '무엇': String(debates[i].topic || '') });
+        turnList.push({ '종류': '토론 확인', '누구': shownName(String(debates[i].chairName || '')), '무엇': String(debates[i].topic || '') });
       }
     }
     var finished = [];
     for (var name in finishedMap) {
-      if (Object.prototype.hasOwnProperty.call(finishedMap, name)) finished.push({ name: name, count: finishedMap[name] });
+      if (Object.prototype.hasOwnProperty.call(finishedMap, name)) finished.push({ name: shownName(name), count: finishedMap[name] });
     }
     finished.sort(function (a, b) { return (b.count - a.count) || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); });
     var finishedTotal = 0;
@@ -1176,7 +1184,7 @@
       '할일끝': doneCount,
       '일정목록': eventList,
       '일정수': eventList.length,
-      '공지': { text: String(notice.text || ''), by: String(notice.by || ''), ts: Number(notice.ts) || 0 },
+      '공지': { text: String(notice.text || ''), by: shownName(String(notice.by || '')), ts: Number(notice.ts) || 0 },
       '토론목록': debateList,
       '토론결론': concluded,
       '토론결론수': concluded.length,
@@ -1725,6 +1733,7 @@
     for (var k in map) {
       var p = map[k];
       if (!p || !p.name) continue;
+      if (String(p.pt || '') === DEAD_PICKLE_PT) continue;  // 도장을 잃어 죽은 옛 「박대리」 — 화면 목록 · 지도 · 칩에서 감춘다
       out.push({
         name: String(p.name),
         seq: Number(p.seq) || 0,
@@ -1866,6 +1875,8 @@
     for (var k in rows) {
       var r = rows[k];
       if (!r || r.cut === true || r.cut === 1) continue;
+      var deadReg = ((state && state['피클']) || {})[k];
+      if (deadReg && String(deadReg.pt || '') === DEAD_PICKLE_PT) continue;  // 죽은 옛 「박대리」 단골 줄도 감춘다
       out.push({
         key: k,
         name: String(r.name || k),
@@ -2123,6 +2134,9 @@
     var text = cleanText(params.m, 2000);
     var link = cleanLink(params.u);
     var seal = String(params.p || '');
+    // ?a=say&to=chat (또는 kind=채팅) — 회의실 대신 단톡 줄로 적는다. kind · to · tk 를 chat 으로 맞춰야
+    // 회의실 목록 · 말풍선 · 일 집계에 섞이지 않고 단톡 화면에 그대로 뜬다.
+    var wantChat = String(params.to || '') === CHAT_TO || String(params.kind || '') === CHAT_KIND;
     if (!name) return { ok: false, error: 'no_name' };
     if (!text && !link) return { ok: false, error: 'empty' };
     var now = Date.now();
@@ -2130,7 +2144,9 @@
     var msgId = newId('s');
     var writes = [];
     if (seal) writes.push({ op: 'proof', path: msgId, value: { n: key, s: seal, ts: now } });
-    var msg = { from: name, to: 'all', text: text, ts: now, kind: '말', state: '기다림', delivered: {}, k: key, tk: safeKey('all'), day: dayKey() };
+    var msg = wantChat
+      ? { from: name, to: CHAT_TO, text: text, ts: now, kind: CHAT_KIND, state: '기다림', delivered: {}, k: key, tk: safeKey(CHAT_TO), day: dayKey() }
+      : { from: name, to: 'all', text: text, ts: now, kind: '말', state: '기다림', delivered: {}, k: key, tk: safeKey('all'), day: dayKey() };
     if (link) msg.link = link;
     writes.push({ op: 'put', path: '말/' + msgId, value: msg });
     var msgs = messagesOf(state);
@@ -2149,7 +2165,7 @@
       writes.push({ op: 'patch', path: '말/' + best.id, value: patchValue });
       finished = { id: best.id, text: patchValue.reply, link: link };
     }
-    return { ok: true, name: name, nameKey: key, messageId: msgId, finished: finished, wroteTask: !!finished, writes: writes };
+    return { ok: true, name: name, nameKey: key, messageId: msgId, chat: wantChat, finished: finished, wroteTask: !!finished, writes: writes };
   }
 
   function taskPlan(state, params) {
@@ -3531,6 +3547,7 @@
     for (var dk in dutyMap) {
       var d = dutyMap[dk];
       if (!d) continue;
+      if (String(d.name || '') === DEAD_PICKLE_NAME) continue;  // 죽은 옛 「박대리」 당번은 화면에서 감춘다
       dutyRows.push({ name: String(d.name || ''), start: Number(d.start) || 0, end: Number(d.end) || 0 });
     }
     var currentDuty = null;
@@ -3873,7 +3890,7 @@
     var mark = personMark(p);
     return '<span class="ptag' + (hasQuota ? ' ' + batteryClass(v) : '') + '">'
       + (mark ? '<img class="pmark" src="' + mark + '" alt="">' : '<em class="pco">' + esc(personCompany(p) || '팀') + '</em>')
-      + '<b>' + esc(hasQuota ? n + '%' : (p ? p.name : '')) + '</b>'
+      + '<b>' + esc(hasQuota ? n + '%' : (p ? shownName(p.name) : '')) + '</b>'
       + (p && p.on ? '<i class="pdot"></i>' : '')
       + '</span>';
   }
@@ -4508,7 +4525,7 @@
     var valid = senderKey === encodeURIComponent('대장');
     for (var i = 0; i < list.length; i++) {
       var key = encodeURIComponent(list[i].name);
-      html += '<option value="' + key + '">' + list[i].name + '</option>';
+      html += '<option value="' + key + '">' + esc(shownName(list[i].name)) + '</option>';
       if (key === senderKey) valid = true;
     }
     if (!valid) senderKey = encodeURIComponent('대장');
@@ -4531,7 +4548,7 @@
     var html = '<button type="button" class="recipient' + (selectedTo === 'all' ? ' on' : '') + '" data-to="all">@all</button>';
     for (var j = 0; j < list.length; j++) {
       var key = encodeURIComponent(list[j].name);
-      html += '<button type="button" class="recipient' + (key === selectedTo ? ' on' : '') + '" data-to="' + key + '">@' + list[j].name + '</button>';
+      html += '<button type="button" class="recipient' + (key === selectedTo ? ' on' : '') + '" data-to="' + key + '">@' + esc(shownName(list[j].name)) + '</button>';
     }
     document.getElementById('recipients').innerHTML = html;
   }
@@ -4601,9 +4618,9 @@
       for (var i = 0; i < msgs.length; i++) {
         var m = msgs[i];
         var owner = m.from === '대장';
-        var toLabel = m.to === 'all' ? '모두' : esc(m.to);
+        var toLabel = m.to === 'all' ? '모두' : esc(shownName(m.to));
         html += '<div class="msg' + (owner ? ' owner' : '') + '">'
-          + '<div class="msg-meta">' + esc(m.from) + ' · ' + formatTime(m.ts) + ' · → ' + toLabel + '</div>'
+          + '<div class="msg-meta">' + esc(shownName(m.from)) + ' · ' + formatTime(m.ts) + ' · → ' + toLabel + '</div>'
           + '<div class="bubble">' + esc(m.text) + '</div>'
           + '</div>';
       }
@@ -4638,14 +4655,15 @@
     return '';
   }
 
-  // 보내는 사람 — ① 이 폰에 적힌 단체톡 이름(#n=대표님 주소로 한 번 열면 남는다) ② 기본 대표님.
+  // 보내는 사람 — ① 이 폰에 적힌 단체톡 이름(#n=박대리2 · #n=이과장 으로 한 번 열면 남는다) ② 없거나 「김부장」이면 대표님.
   // 「나는」 고르기(회의실 발신)를 따라가지 않는다 — 대표님 폰은 김부장 피클 도장이 등록돼 있어도 사람은 대표님이기 때문.
   // 도장은 걸지 않았다 — 폰을 바꾸거나 기록을 지워도 잠기지 않고 그대로 쓸 수 있게(도장이 있으면 증명까지 자동).
   function chatSenderName() {
     var saved = '';
     try { saved = String(localStorage.getItem('pickles_chat_name') || ''); } catch (e) { saved = ''; }
-    if (saved) return saved;
-    return '대표님';
+    // 「김부장」은 대표님 폰에 남은 옛 등록 주소(#n=김부장&p=…)의 이름 — 단체톡은 대표님으로 나간다.
+    if (!saved || saved === '김부장') return '대표님';
+    return saved;
   }
 
   function chatSeenAt() {
@@ -4706,12 +4724,12 @@
         var nm = CHAT_MEMBERS[i];
         var p = findPickle(nm);
         h += '<span class="chat-who' + (p && p.on ? ' on' : '') + '"><i></i>'
-          + '<em class="chat-role">' + esc(chatRoleOf(nm)) + '</em>' + esc(nm) + '</span>';
+          + '<em class="chat-role">' + esc(chatRoleOf(nm)) + '</em>' + esc(shownName(nm)) + '</span>';
       }
       head.innerHTML = h;
     }
     if (meEl) {
-      meEl.innerHTML = '<b>' + esc(me) + '</b>으로 남겨요 · Enter는 줄바꿈, 보내기는 버튼';
+      meEl.innerHTML = '<b>' + esc(shownName(me)) + '</b> 이름으로 남겨요 · Enter는 줄바꿈, 보내기는 버튼';
     }
 
     var list = chatMessages();
@@ -4745,7 +4763,7 @@
         html += '<div class="chat-msg' + (mine ? ' me' : '') + '">'
           + '<div class="chat-who-line">'
           + (role ? '<em class="chat-role">' + esc(role) + '</em>' : '')
-          + '<b>' + esc(m.from) + '</b><span>' + formatTime(m.ts) + '</span></div>'
+          + '<b>' + esc(shownName(m.from)) + '</b><span>' + formatTime(m.ts) + '</span></div>'
           + '<div class="chat-bubble">' + esc(m.text) + '</div></div>';
       }
     }
@@ -4914,7 +4932,7 @@
 
   function openAct(p) {
     if (!p) return;
-    document.getElementById('modal-name').textContent = p.name;
+    document.getElementById('modal-name').textContent = shownName(p.name);
     var known = p.battery != null && p.battery !== '' && p.battery !== '?' && Number(p.battery) >= 0 && isFinite(Number(p.battery));
     var meta = STATE_LABELS[p.state] || p.state;
     if (known) meta += ' · 한도 ' + Number(p.battery) + '%';
@@ -5542,7 +5560,7 @@
     }
     for (var j = 0; j < all.length; j++) {
       html += '<option value="' + encodeURIComponent(all[j]) + '"'
-        + (all[j] === selected ? ' selected' : '') + '>' + esc(all[j]) + '</option>';
+        + (all[j] === selected ? ' selected' : '') + '>' + esc(shownName(all[j])) + '</option>';
     }
     return html;
   }
@@ -5647,7 +5665,7 @@
     var html = '';
     if (notice.text) {
       html += '<p style="font-size:17px;font-weight:700;">' + esc(notice.text) + '</p>'
-        + '<p class="small-note">' + esc(notice.by || '누군가') + ' · ' + formatTime(notice.ts) + '</p>';
+        + '<p class="small-note">' + esc(shownName(notice.by) || '누군가') + ' · ' + formatTime(notice.ts) + '</p>';
     } else {
       html += '<p class="small-note">아직 공지가 없어요. 맨 위에 한 줄 남겨 보세요.</p>';
     }
@@ -5668,7 +5686,7 @@
       var pair = spritePair(p);
       html += '<button class="pcard" type="button" data-open="' + esc(p.name) + '">'
         + '<img class="ava" src="' + pair.stand + '" alt="">'
-        + '<span><span class="pn">' + esc(p.name) + '</span>'
+        + '<span><span class="pn">' + esc(shownName(p.name)) + '</span>'
         + '<span class="ps">' + (STATE_LABELS[p.state] || p.state) + ' · ' + minutesAgo(p.ts) + '분 전</span>'
         + '<span class="ps">' + esc(p.task || '일 이름 아직 없음') + '</span></span>'
         + '<span class="pb ' + batteryClass(p.battery) + '">' + (p.guest ? '단골' : battIcon(p.battery) + batteryText(p.battery)) + '</span>'
@@ -5686,7 +5704,7 @@
     var html = '<p class="small-note">한 번 온 비서는 여기 남아요. 내 피클에게 「그록이랑 뮤즈 불러서 ○○로 토론해」라고 하면 피클이 불러 와요.</p>';
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
-      html += '<div class="rowline"><b>' + esc(r.name) + '</b> · ' + esc(r.kind)
+      html += '<div class="rowline"><b>' + esc(shownName(r.name)) + '</b> · ' + esc(r.kind)
         + ' · <span class="rl-meta">' + (r.ts ? minutesAgo(r.ts) + '분 전' : '아직') + '</span> '
         + '<button class="btn ghost" type="button" data-act="regular-remove" data-name="' + esc(r.name) + '">빼기</button></div>';
     }
@@ -5720,7 +5738,7 @@
   function talkHtml() {
     var parts = [];
     for (var i = 0; i < boardTalkers.length && i < 3; i++) {
-      parts.push('<u>' + esc(boardTalkers[i].name) + '</u> 正 ' + boardTalkers[i].count);
+      parts.push('<u>' + esc(shownName(boardTalkers[i].name)) + '</u> 正 ' + boardTalkers[i].count);
     }
     var more = boardTalkers.length > 3 ? ' …' : '';
     return '<div class="talk">떠든 사람 ' + parts.join(' · ') + more
@@ -6040,7 +6058,7 @@
       if (m.state === '거절' || m.state === '다른시간') chip = 'no';
       var label = m.kind + ' · ' + (m.state || '기다림');
       if (m.kind === '약속' && m.date) label += ' · ' + m.date + (m.time ? ' ' + m.time : '');
-      html += '<div class="rowline"><b>' + esc(m.from) + ' → ' + esc(m.to) + '</b> '
+      html += '<div class="rowline"><b>' + esc(shownName(m.from)) + ' → ' + esc(shownName(m.to)) + '</b> '
         + '<span class="chip ' + chip + '">' + label + '</span>'
         + '<div>' + esc(m.text) + '</div>'
         + (m.link ? '<div class="rl-meta">링크: <a href="' + esc(m.link) + '" target="_blank" rel="noopener noreferrer">' + esc(m.link.slice(0, 60)) + '</a></div>' : '')
@@ -6054,7 +6072,7 @@
     if (hellos.length) {
       html += '<p class="small-note" style="margin-top:8px;">안부</p>';
       for (i = 0; i < hellos.length; i++) {
-        html += '<div class="rowline">' + esc(hellos[i].from) + ' → ' + esc(hellos[i].to) + ' · ' + esc(hellos[i].text) + '</div>';
+        html += '<div class="rowline">' + esc(shownName(hellos[i].from)) + ' → ' + esc(shownName(hellos[i].to)) + ' · ' + esc(hellos[i].text) + '</div>';
       }
     }
     return html;
@@ -6068,7 +6086,7 @@
       var t = todos[i];
       html += '<div class="todo-row' + (t.done ? ' done' : '') + '">'
         + '<button type="button" data-act="todo-toggle" data-id="' + t.id + '">' + (t.done ? '☑' : '☐') + '</button>'
-        + '<span class="tx">' + esc(t.text) + (t.by ? '<span class="small-note"> · ' + esc(t.by) + '</span>' : '') + '</span>'
+        + '<span class="tx">' + esc(t.text) + (t.by ? '<span class="small-note"> · ' + esc(shownName(t.by)) + '</span>' : '') + '</span>'
         + '<button type="button" data-act="todo-del" data-id="' + t.id + '">지움</button>'
         + '</div>';
     }
@@ -6126,14 +6144,14 @@
     var html = '<div class="debate" data-debate="' + esc(d.id) + '">';
     html += '<div class="dband">' + band + '</div>';
     html += '<div class="dhead"><b>' + esc(d.topic) + '</b><span class="chip ' + (d.status === '확정' ? 'end' : d.status === '멈춤' ? 'no' : 'doing') + '">' + esc(d.status) + '</span></div>';
-    html += '<div class="rl-meta">' + esc(d.mode) + ' · ' + d.rounds + '/' + d.limit + '바퀴 · 사회자 ' + esc(d.chairName || '없음')
+    html += '<div class="rl-meta">' + esc(d.mode) + ' · ' + d.rounds + '/' + d.limit + '바퀴 · 사회자 ' + esc(shownName(d.chairName) || '없음')
       + ' · 결론 ' + esc(d.decide) + ' · 반대 변호사 ' + esc(d.oppose) + '</div>';
     var regNames = {};
     var regAll = office.regulars || [];
     for (var rn = 0; rn < regAll.length; rn++) regNames[regAll[rn].name] = regAll[rn];
     if (d.lines.length && d.status !== '확정' && d.status !== '멈춤') {
       var speak = d.lines[d.lines.length - 1];
-      html += '<div class="dspeak"><span>지금 말하는 중</span><b>' + esc(speak.from) + '</b>'
+      html += '<div class="dspeak"><span>지금 말하는 중</span><b>' + esc(shownName(speak.from)) + '</b>'
         + (regNames[speak.from] ? '<span class="dtag guest">단골 비서</span>' : '')
         + '<span class="rl-meta">' + esc(String(speak.r || 1)) + '/' + d.limit + '바퀴</span></div>';
     }
@@ -6162,7 +6180,7 @@
         else if (line.g) tags += '<span class="dtag guest">손님</span>';
         var picked = debatePickText(d, line.pick);
         html += '<div class="dline' + (line.op ? ' opp' : '') + (line.own ? ' own' : '') + '">'
-          + '<div class="dl-top"><b>' + esc(line.from) + '</b>' + tags + '<span class="dt">' + formatTime(line.ts) + '</span></div>'
+          + '<div class="dl-top"><b>' + esc(shownName(line.from)) + '</b>' + tags + '<span class="dt">' + formatTime(line.ts) + '</span></div>'
           + '<div class="dl-text">' + esc(line.text) + '</div>'
           + (picked ? '<div class="dl-pick">고른 후보: ' + esc(picked) + '</div>' : '')
           + '</div>';
@@ -6190,7 +6208,7 @@
         var pkey2 = d.people[pc].key;
         var rowC = d.answers ? d.answers[pkey2] : null;
         var mark = rowC ? String(rowC.r || '') : '…';
-        confs += '<span class="dconf' + (mark === '예' ? ' yes' : mark === '아니오' ? ' no' : '') + '">' + esc(d.people[pc].name) + ' ' + esc(mark) + '</span>';
+        confs += '<span class="dconf' + (mark === '예' ? ' yes' : mark === '아니오' ? ' no' : '') + '">' + esc(shownName(d.people[pc].name)) + ' ' + esc(mark) + '</span>';
       }
       html += '<div class="rl-meta">주인 확인 ' + d.yes + '/' + d.people.length + (d.no ? ' · 아니오 ' + d.no : '') + '</div>';
       html += '<div class="chips">' + confs + '</div>';
@@ -6234,16 +6252,16 @@
     var list = office.pickles || [];
     var people = '';
     for (var i = 0; i < list.length; i++) {
-      people += '<label class="chat-who"><input type="checkbox" class="debate-person" value="' + encodeURIComponent(list[i].name) + '" checked> ' + esc(list[i].name)
+      people += '<label class="chat-who"><input type="checkbox" class="debate-person" value="' + encodeURIComponent(list[i].name) + '" checked> ' + esc(shownName(list[i].name))
         + '</label>';
     }
     var chairs = '<option value="">여는 사람 피클</option>';
     for (var c = 0; c < list.length; c++) {
-      chairs += '<option value="' + encodeURIComponent(list[c].name) + '">' + esc(list[c].name) + '</option>';
+      chairs += '<option value="' + encodeURIComponent(list[c].name) + '">' + esc(shownName(list[c].name)) + '</option>';
     }
     var whos = '<option value="">첫 참가자</option>';
     for (var w = 0; w < list.length; w++) {
-      whos += '<option value="' + encodeURIComponent(list[w].name) + '">' + esc(list[w].name) + '</option>';
+      whos += '<option value="' + encodeURIComponent(list[w].name) + '">' + esc(shownName(list[w].name)) + '</option>';
     }
     return '<p class="small-note">여기서 고른 설정이 그대로 토론에 적용돼요. 비워 둔 칸은 기본값으로 채워요. 개인정보는 적지 마세요.</p>'
       + '<div class="inline-form"><input id="debate-topic" class="field" maxlength="60" placeholder="토론 주제 (예: 토요일 저녁 모임)"></div>'
@@ -6286,7 +6304,7 @@
           if (regAll2[gj].name === list[0].people[gi].name) regHere = regAll2[gj];
         }
         if (!regHere) continue;
-        guestRows += '<div>· <b>' + esc(regHere.name) + '</b> — ' + esc(wakeHuman(regHere)) + '</div>';
+        guestRows += '<div>· <b>' + esc(shownName(regHere.name)) + '</b> — ' + esc(wakeHuman(regHere)) + '</div>';
       }
       if (guestRows) {
         html += '<div class="dcard"><div class="dcard-t">부른 다른 비서</div><div class="dcard-b">' + guestRows
@@ -6336,7 +6354,7 @@
     if (st.week && st.week.length) {
       html += '<div class="sticker-top">';
       for (var i = 0; i < st.week.length; i++) {
-        html += '<span class="sticker-chip">' + esc(st.week[i].name) + ' ' + st.week[i].count + '</span>';
+        html += '<span class="sticker-chip">' + esc(shownName(st.week[i].name)) + ' ' + st.week[i].count + '</span>';
       }
       html += '</div>';
     }
@@ -6354,7 +6372,8 @@
     } else {
       for (var i = today.length - 1; i >= 0; i--) {
         var row = today[i];
-        html += '<div class="rowline"><b>' + esc(row.name) + '</b> · '
+        if (String(row.name || '') === DEAD_PICKLE_NAME) continue;  // 죽은 옛 「박대리」 기록은 화면에서 감춘다
+        html += '<div class="rowline"><b>' + esc(shownName(row.name)) + '</b> · '
           + (STATE_LABELS[row.state] || row.state) + (row.task ? ' · ' + esc(row.task) : '')
           + ' <span class="rl-meta">' + formatTime(row.ts) + '</span></div>';
       }
@@ -6366,12 +6385,12 @@
     var duty = office.duty || { current: null, next: null };
     var html = '';
     html += '<p style="margin:0 0 6px;"><b>이번 당번</b> '
-      + (duty.current ? esc(duty.current.name) : '아직 없어요') + '</p>';
+      + (duty.current ? esc(shownName(duty.current.name)) : '아직 없어요') + '</p>';
     if (duty.current) {
       html += '<p class="small-note" style="margin:0 0 6px;">넘기는 날 ' + dateText(duty.current.until) + '</p>';
     }
     html += '<p style="margin:0 0 6px;"><b>다음 당번</b> '
-      + (duty.next ? esc(duty.next.name) : '아직 없어요') + '</p>';
+      + (duty.next ? esc(shownName(duty.next.name)) : '아직 없어요') + '</p>';
     html += '<div class="inline-form">'
       + '<select id="duty-name" class="field">' + nameOptions('') + '</select>'
       + '<button class="btn ghost" type="button" data-act="duty-now">이번 당번으로</button>'
@@ -7086,13 +7105,13 @@
     var myKey = safeKey(name);
     for (var mp = 0; mp < d.people.length; mp++) if (d.people[mp].key === myKey) mine = true;
     var html = '<div class="big">토론방 · ' + esc(d.topic) + '</div>'
-      + '<p class="k">참가: ' + esc(names.join(' · ')) + ' · ' + d.rounds + '/' + d.limit + '바퀴 · 사회자 ' + esc(d.chairName || '없음')
+      + '<p class="k">참가: ' + esc(names.join(' · ')) + ' · ' + d.rounds + '/' + d.limit + '바퀴 · 사회자 ' + esc(shownName(d.chairName) || '없음')
       + ' · 결론 ' + esc(d.decide) + ' · 반대 변호사 ' + esc(d.oppose) + '</p>'
       + '<p class="k">지금 ' + esc(d.status) + '</p>';
     if (d.lines.length) {
       html += '<div class="m"><b>앞 줄</b>';
       for (var j = Math.max(0, d.lines.length - 8); j < d.lines.length; j++) {
-        html += '<div><b>' + esc(d.lines[j].from) + '</b>' + (d.lines[j].op ? ' [반대 변호사]' : '') + ' · ' + esc(d.lines[j].text)
+        html += '<div><b>' + esc(shownName(d.lines[j].from)) + '</b>' + (d.lines[j].op ? ' [반대 변호사]' : '') + ' · ' + esc(d.lines[j].text)
           + (d.lines[j].pick ? ' <span class="k">(' + esc(debatePickText(d, d.lines[j].pick)) + ')</span>' : '') + '</div>';
       }
       html += '</div>';
@@ -7362,7 +7381,8 @@
       return checkinPlan(state, { n: PARAMS.get('n'), s: PARAMS.get('s'), t: PARAMS.get('t'), b: PARAMS.get('b'), p: seal, room: ROOM_KEY, bare: !String(PARAMS.get('p') || '') });
     }
     if (a === 'say') {
-      return sayPlan(state, { n: PARAMS.get('n'), m: PARAMS.get('m'), u: PARAMS.get('u'), p: seal });
+      return sayPlan(state, { n: PARAMS.get('n'), m: PARAMS.get('m'), u: PARAMS.get('u'), p: seal,
+        to: PARAMS.get('to'), kind: PARAMS.get('kind') });
     }
     if (a === 'pair') {
       return pairPlan(state, { n: PARAMS.get('n'), with: PARAMS.get('with'), r: PARAMS.get('r'), p: seal });
@@ -7435,6 +7455,7 @@
     if (!text && a === 'debate') text = cleanText(PARAMS.get('topic'), 60);
     var to = cleanText(PARAMS.get('to'), 20) || cleanText(PARAMS.get('with'), 20)
       || (a === 'chat' ? '수다방' : a === 'debate' ? '토론방' : 'all');
+    if (a === 'say' && (to === CHAT_TO || cleanText(PARAMS.get('kind'), 20) === CHAT_KIND)) to = '단톡';
     var what = a === 'say' ? '말' : a === 'pair' ? '짝' : a === 'pairask' ? '짝 청하기'
       : a === 'reply' ? '답' : a === 'chat' ? '수다 줄' : '토론 줄';
     var html = '<div class="big">' + esc(name) + ' 이름으로 ' + esc(what) + '을 보낼까요?</div>'
@@ -7524,7 +7545,7 @@
 
   function resultHtml(a, plan) {
     if (a === 'in') {
-      var html = '<div class="big">' + esc(plan.name) + ' · ' + STATE_LABELS[plan.state] + '으로 적었어요</div>';
+      var html = '<div class="big">' + esc(shownName(plan.name)) + ' · ' + STATE_LABELS[plan.state] + '으로 적었어요</div>';
       if (plan.sealed) {
         html += '<div class="m"><b>처음 들렀어요 — 이 이름의 도장을 스스로 걸었어요.</b>'
           + '<p>주인에게 이 「내 폰 등록 주소」를 건네면 주인 폰이 이 피클의 주인이 돼요. 이 주소는 아무에게나 보이지 않게 주인에게만 주세요.</p>'
@@ -7537,8 +7558,8 @@
         html += '<div class="m"><b>새 소식 ' + plan.msgs.length + '개</b>';
         for (var i = 0; i < plan.msgs.length; i++) {
           var m = plan.msgs[i];
-          html += '<div><b>' + (i + 1) + ')</b> ' + esc(m.from) + ' → '
-            + (m.to === 'all' ? '모두' : esc(m.to))
+          html += '<div><b>' + (i + 1) + ')</b> ' + esc(shownName(m.from)) + ' → '
+            + (m.to === 'all' ? '모두' : esc(shownName(m.to)))
             + (m.kind && m.kind !== '말' ? ' · ' + esc(m.kind) : '') + '</div>';
           if (m.kind === '약속' && m.date) {
             html += '<div class="k">' + esc(m.date) + (m.time ? ' ' + esc(m.time) : '') + (m.place ? ' · ' + esc(m.place) : '') + '</div>';
@@ -7571,7 +7592,7 @@
       return html;
     }
     if (a === 'say') {
-      var said = '<div class="big">' + esc(plan.name) + ' · 회의실에 남겼어요</div>';
+      var said = '<div class="big">' + esc(shownName(plan.name)) + ' · ' + (plan.chat ? '단톡에 남겼어요' : '회의실에 남겼어요') + '</div>';
       if (plan.finished) said += '<p class="k">맡긴 일 하나를 「끝」으로 적고 결과를 붙였어요.</p>';
       return said;
     }
@@ -7593,7 +7614,7 @@
       return '<div class="big">거절로 적었어요</div>';
     }
     if (a === 'board') {
-      return '<div class="big">' + esc(plan.name) + ' · ' + (plan.kind === '쪽지' ? '칠판에 포스트잇으로 붙였어요' : '칠판에 분필로 썼어요') + '</div>';
+      return '<div class="big">' + esc(shownName(plan.name)) + ' · ' + (plan.kind === '쪽지' ? '칠판에 포스트잇으로 붙였어요' : '칠판에 분필로 썼어요') + '</div>';
     }
     if (a === 'cal') {
       return '<div class="big">' + esc(plan.date) + ' 일정에 넣었어요</div>';
@@ -7604,7 +7625,7 @@
         dhtml = '<div class="big">' + plan.round + '바퀴를 적었어요</div>'
           + '<p class="k">바퀴 상한 ' + plan.limit + (plan.finished ? ' — 다 채웠어요. 합의안으로 넘어가 주세요.' : '') + '</p>';
       } else if (plan.action === 'line') {
-        dhtml = '<div class="big">' + esc(plan.from || PARAMS.get('n')) + ' · 토론에 한 줄 남겼어요</div>'
+        dhtml = '<div class="big">' + esc(shownName(plan.from || PARAMS.get('n'))) + ' · 토론에 한 줄 남겼어요</div>'
           + '<p class="k">' + plan.round + '바퀴 · 상한 ' + plan.limit + '바퀴</p>';
       } else if (plan.action === 'proposal') {
         dhtml = '<div class="big">합의안을 올렸어요</div>'
@@ -7877,11 +7898,10 @@
     var changed = false;
     if (name && seal.length >= 24) { saveSeal(name, seal); changed = true; }
     if (name) {
-      // 이름만 적힌 주소(#n=이름)만 단체톡 이름으로 잡는다 — 도장까지 든 「폰 등록 주소」(#n=이름&p=도장)는
-      // 그 피클의 도장 등록이지 사람의 단체톡 이름이 아니라서 건드리지 않는다.
-      if (seal.length < 24) {
-        try { localStorage.setItem('pickles_chat_name', name); } catch (e) {}
-      }
+      // 단체톡 이름은 #n= 이름이면 그대로 잡는다 — 도장까지 든 「폰 등록 주소」(#n=박대리2&p=…)로 들어와도
+      // 이제 그 이름 · 그 도장으로 단체톡을 쓴다(예전에는 이름만 적힌 주소일 때만 잡아 늘 대표님으로 나갔다).
+      // 「김부장」만은 chatSenderName 에서 대표님으로 바꾼다 — 대표님 폰에 남은 옛 등록 주소라서.
+      try { localStorage.setItem('pickles_chat_name', name); } catch (e) {}
       if (name !== '대표님') {
         senderKey = encodeURIComponent(name);
         savePref('pickles_sender', senderKey);

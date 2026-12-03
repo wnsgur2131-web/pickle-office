@@ -4638,12 +4638,14 @@
     return '';
   }
 
-  // 보내는 사람 — 이 폰에 적힌 단체톡 이름(대표님 전용 주소로 한 번 열면 남는다). 없으면 대표님.
+  // 보내는 사람 — ① 이 폰에 적힌 단체톡 이름(#n= 주소로 한 번 열면 닿는다) ② 「나는」에서 고른 피클 ③ 기본 대표님.
   // 도장은 걸지 않았다 — 폰을 바꾸거나 기록을 지워도 잠기지 않고 그대로 쓸 수 있게(도장이 있으면 증명까지 자동).
   function chatSenderName() {
     var saved = '';
     try { saved = String(localStorage.getItem('pickles_chat_name') || ''); } catch (e) { saved = ''; }
     if (saved) return saved;
+    var me = myName();
+    if (me && me !== '대장') return me;
     return '대표님';
   }
 
@@ -7780,6 +7782,7 @@
     var other = document.getElementById('sender-select');
     if (other) other.value = senderKey;
     renderDash(true);
+    renderChat(true);
   });
 
   document.getElementById('dash').addEventListener('click', onDashClick);

@@ -2136,7 +2136,11 @@
     var seal = String(params.p || '');
     // ?a=say&to=chat (또는 kind=채팅) — 회의실 대신 단톡 줄로 적는다. kind · to · tk 를 chat 으로 맞춰야
     // 회의실 목록 · 말풍선 · 일 집계에 섞이지 않고 단톡 화면에 그대로 뜬다.
-    var wantChat = String(params.to || '') === CHAT_TO || String(params.kind || '') === CHAT_KIND;
+    // 그 밖에 to 가 오면 그 이름에게 가는 말로 적는다(확인 화면의 「받는 이」와 실제로 같은 곳으로).
+    var toName = cleanText(params.to, 20);
+    var wantChat = toName === CHAT_TO || String(params.kind || '') === CHAT_KIND;
+    if (wantChat) toName = CHAT_TO;
+    else if (!toName) toName = 'all';
     if (!name) return { ok: false, error: 'no_name' };
     if (!text && !link) return { ok: false, error: 'empty' };
     var now = Date.now();
@@ -2144,9 +2148,7 @@
     var msgId = newId('s');
     var writes = [];
     if (seal) writes.push({ op: 'proof', path: msgId, value: { n: key, s: seal, ts: now } });
-    var msg = wantChat
-      ? { from: name, to: CHAT_TO, text: text, ts: now, kind: CHAT_KIND, state: '기다림', delivered: {}, k: key, tk: safeKey(CHAT_TO), day: dayKey() }
-      : { from: name, to: 'all', text: text, ts: now, kind: '말', state: '기다림', delivered: {}, k: key, tk: safeKey('all'), day: dayKey() };
+    var msg = { from: name, to: toName, text: text, ts: now, kind: wantChat ? CHAT_KIND : '말', state: '기다림', delivered: {}, k: key, tk: safeKey(toName), day: dayKey() };
     if (link) msg.link = link;
     writes.push({ op: 'put', path: '말/' + msgId, value: msg });
     var msgs = messagesOf(state);

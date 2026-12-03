@@ -7877,7 +7877,11 @@
     var changed = false;
     if (name && seal.length >= 24) { saveSeal(name, seal); changed = true; }
     if (name) {
-      try { localStorage.setItem('pickles_chat_name', name); } catch (e) {}
+      // 이름만 적힌 주소(#n=이름)만 단체톡 이름으로 잡는다 — 도장까지 든 「폰 등록 주소」(#n=이름&p=도장)는
+      // 그 피클의 도장 등록이지 사람의 단체톡 이름이 아니라서 건드리지 않는다.
+      if (seal.length < 24) {
+        try { localStorage.setItem('pickles_chat_name', name); } catch (e) {}
+      }
       if (name !== '대표님') {
         senderKey = encodeURIComponent(name);
         savePref('pickles_sender', senderKey);

@@ -790,6 +790,7 @@
   var CHAT_ROLES = { '대표님': '대표', '김부장': '총괄', '이과장': '전략', '박대리2': 'CS', '박대리': 'CS' };
   // 2026-12-03 — 도장을 잃어 이제는 못 쓰는 옛 「박대리」의 「피클」 pt. 화면에서만 감춘다(DB 는 그대로 둔다).
   var DEAD_PICKLE_PT = 'cimx6wwmh79eo57crsgzp1';
+  var DEAD_PICKLE_NAME = '박대리';
   // 화면에 보이는 이름 — DB 열쇠는 「박대리2」 그대로 두고, 사람에게는 「박대리」로 보여 준다.
   function shownName(name) {
     var nm = String(name == null ? '' : name);
@@ -3546,6 +3547,7 @@
     for (var dk in dutyMap) {
       var d = dutyMap[dk];
       if (!d) continue;
+      if (String(d.name || '') === DEAD_PICKLE_NAME) continue;  // 죽은 옛 「박대리」 당번은 화면에서 감춘다
       dutyRows.push({ name: String(d.name || ''), start: Number(d.start) || 0, end: Number(d.end) || 0 });
     }
     var currentDuty = null;
@@ -6370,6 +6372,7 @@
     } else {
       for (var i = today.length - 1; i >= 0; i--) {
         var row = today[i];
+        if (String(row.name || '') === DEAD_PICKLE_NAME) continue;  // 죽은 옛 「박대리」 기록은 화면에서 감춘다
         html += '<div class="rowline"><b>' + esc(shownName(row.name)) + '</b> · '
           + (STATE_LABELS[row.state] || row.state) + (row.task ? ' · ' + esc(row.task) : '')
           + ' <span class="rl-meta">' + formatTime(row.ts) + '</span></div>';

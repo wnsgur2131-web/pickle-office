@@ -3333,15 +3333,20 @@
     return last || '들른 때 모름';
   }
 
-  // 손님 비서 이름표에 붙는 회사 표지 한두 자 — 피클과 한눈에 갈린다.
+  // 손님 비서 이름표에 붙는 직책/역할 표지
   function personCompany(p) {
-    if (!p || !p.guest) return '';
+    if (!p) return '';
+    var nm = String(p.name || '');
+    if (nm.indexOf('김부장') >= 0) return '총괄';
+    if (nm.indexOf('이과장') >= 0) return '전략';
+    if (nm.indexOf('박대리') >= 0) return 'CS';
+    if (!p.guest) return '총괄';
     var kind = String(p.kind || '');
     if (kind.indexOf('그록') >= 0) return '그';
     if (kind.indexOf('뮤즈') >= 0) return '뮤';
     if (kind.indexOf('제미나이') >= 0 || kind.toLowerCase().indexOf('gemini') >= 0) return '제';
     if (kind.indexOf('피클') >= 0) return '피';
-    return '봇';
+    return '팀';
   }
   /*CORE:END*/
 
@@ -3819,7 +3824,7 @@
     var hasQuota = v != null && v !== '' && v !== '?' && n >= 0 && isFinite(n);
     var mark = personMark(p);
     return '<span class="ptag' + (hasQuota ? ' ' + batteryClass(v) : '') + '">'
-      + (mark ? '<img class="pmark" src="' + mark + '" alt="">' : '<em class="pco">' + esc(personCompany(p) || '봇') + '</em>')
+      + (mark ? '<img class="pmark" src="' + mark + '" alt="">' : '<em class="pco">' + esc(personCompany(p) || '팀') + '</em>')
       + '<b>' + esc(hasQuota ? n + '%' : (p ? p.name : '')) + '</b>'
       + (p && p.on ? '<i class="pdot"></i>' : '')
       + '</span>';
